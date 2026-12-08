@@ -38,7 +38,7 @@
       background-size: 24px 24px;
     }
 
-    h1, h2, h3, .serif {
+    h1, h2, h3, h4, .serif {
       font-family: 'Noto Serif TC', serif;
     }
 
@@ -314,7 +314,7 @@
 
     .card-visual {
       position: relative;
-      height: 210px;
+      height: 220px;
       background: linear-gradient(135deg, #2D2926 0%, #4A3E36 100%);
       display: flex;
       flex-direction: column;
@@ -331,6 +331,11 @@
       height: 100%;
       object-fit: cover;
       z-index: 2;
+      transition: transform 0.4s ease;
+    }
+
+    .food-card:hover .card-visual img.user-photo {
+      transform: scale(1.04);
     }
 
     .card-visual .pattern-bg {
@@ -381,6 +386,7 @@
       padding: 4px 10px;
       border-radius: 999px;
       font-weight: 500;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
     }
 
     .upload-photo-label {
@@ -396,12 +402,14 @@
       cursor: pointer;
       font-weight: 500;
       box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-      transition: background 0.2s;
+      transition: background 0.2s, opacity 0.2s;
+      opacity: 0.88;
     }
 
     .upload-photo-label:hover {
       background: #fff;
       color: var(--vermilion);
+      opacity: 1;
     }
 
     .upload-photo-input {
@@ -491,6 +499,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 3px 0;
       border-bottom: 1px dashed rgba(229, 222, 201, 0.8);
     }
@@ -506,6 +515,7 @@
       padding: 1px 7px;
       border-radius: 999px;
       border: 1px solid var(--border);
+      white-space: nowrap;
     }
 
     .detail-btn {
@@ -598,6 +608,23 @@
 
     .modal-content {
       padding: 24px 28px 30px;
+    }
+
+    .modal-hero-img-wrap {
+      width: 100%;
+      height: 240px;
+      border-radius: 14px;
+      overflow: hidden;
+      margin-bottom: 18px;
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.08);
+    }
+
+    .modal-hero-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
     .tip-banner {
@@ -769,6 +796,9 @@
       .modal-content, .modal-header {
         padding: 18px;
       }
+      .modal-hero-img-wrap {
+        height: 180px;
+      }
     }
   </style>
 </head>
@@ -793,7 +823,7 @@
   <section class="hero">
     <div class="hero-tag">JAPANESE GOURMET GUIDE</div>
     <h2>從百年老舖到街頭甜點的味覺旅行</h2>
-    <p>根據您精選的 12 道日本代表性美食，收錄東京、京都與福岡在地極具口碑的必吃餐廳、交通位置與點餐秘訣。點擊每張卡片可查看詳細名店清單，也可將喜愛的餐廳加入旅遊行程清單！</p>
+    <p>根據您精選的 12 道日本代表性美食，收錄東京、京都與福岡在地極具口碑的必吃餐廳、交通位置與點餐秘訣。只要將 12 張照片放進 <code>images/</code> 資料夾並依序命名（01～12），即可自動呈現在網頁中！</p>
     <div class="hero-stats">
       <div class="stat-pill"><strong>12</strong> 道圖片美食全收錄</div>
       <div class="stat-pill"><strong>30+</strong> 家日本當地名店推薦</div>
@@ -1281,6 +1311,39 @@
     const wishlistDrawer = document.getElementById("wishlistDrawer");
     const wishlistCount = document.getElementById("wishlistCount");
 
+    function getImgCandidates(f) {
+      return [
+        `images/${f.no}.jpg`,
+        `images/${f.no}.png`,
+        `images/${f.no}.jpeg`,
+        `images/${f.no}.webp`,
+        `images/${f.id}.jpg`,
+        `images/${f.id}.png`
+      ];
+    }
+
+    window.handleImgError = function(img, hideParentOnFail = false) {
+      const foodId = parseInt(img.dataset.foodId, 10);
+      const f = foods.find(item => item.id === foodId);
+      if (!f) {
+        if (hideParentOnFail && img.parentElement) img.parentElement.style.display = "none";
+        else img.style.display = "none";
+        return;
+      }
+      const candidates = getImgCandidates(f);
+      const nextIdx = parseInt(img.dataset.try || "0", 10) + 1;
+      if (nextIdx < candidates.length) {
+        img.dataset.try = nextIdx;
+        img.src = candidates[nextIdx];
+      } else {
+        if (hideParentOnFail && img.parentElement) {
+          img.parentElement.style.display = "none";
+        } else {
+          img.style.display = "none";
+        }
+      }
+    };
+
     function saveWishlist() {
       localStorage.setItem("jpFoodWishlist", JSON.stringify(wishlist));
       updateWishlistUI();
@@ -1352,19 +1415,25 @@
       foodGrid.innerHTML = filtered.map(f => {
         const foodWishId = `food-${f.id}`;
         const isSaved = wishlist.some(w => w.id === foodWishId);
-        const photoUrl = uploadedPhotos[f.id];
+        const manualUrl = uploadedPhotos[f.id];
+        const imgSrc = manualUrl || getImgCandidates(f)[0];
 
         return `
           <article class="food-card">
             <div class="card-visual" style="background: ${f.gradient}">
               <div class="pattern-bg"></div>
-              ${photoUrl ? `<img src="${photoUrl}" alt="${escapeHtml(f.name)}" class="user-photo" />` : ""}
+              <img
+                src="${imgSrc}"
+                alt="${escapeHtml(f.name)}"
+                class="user-photo"
+                ${manualUrl ? "" : `data-food-id="${f.id}" data-try="0" onerror="handleImgError(this, false)"`}
+              />
               <span class="card-number">NO.${f.no}</span>
               <span class="card-region-badge">${f.regions.join(" / ")}</span>
               <div class="food-emoji">${f.emoji}</div>
               <div class="jp-watermark">${f.jp.split("/")[0].trim()}</div>
-              <label class="upload-photo-label" title="可選取您電腦中的美食照片顯示於此">
-                📷 套用圖片
+              <label class="upload-photo-label" title="可手動選取電腦中的照片更換">
+                📷 換圖
                 <input type="file" accept="image/*" class="upload-photo-input" onchange="handlePhotoUpload(event, ${f.id})" />
               </label>
             </div>
@@ -1415,6 +1484,9 @@
       document.getElementById("modalTitle").textContent = `${f.emoji} ${f.name}`;
       document.getElementById("modalSubtitle").textContent = `${f.jp}｜推薦地區：${f.regions.join("・")}`;
 
+      const manualUrl = uploadedPhotos[f.id];
+      const imgSrc = manualUrl || getImgCandidates(f)[0];
+
       const restaurantsHtml = f.restaurants.map((r, index) => {
         const shopWishId = `shop-${f.id}-${index}`;
         const isSaved = wishlist.some(w => w.id === shopWishId);
@@ -1441,6 +1513,13 @@
       }).join("");
 
       document.getElementById("modalBody").innerHTML = `
+        <div class="modal-hero-img-wrap">
+          <img
+            src="${imgSrc}"
+            alt="${escapeHtml(f.name)}"
+            ${manualUrl ? "" : `data-food-id="${f.id}" data-try="0" onerror="handleImgError(this, true)"`}
+          />
+        </div>
         <div class="tip-banner">
           <strong>💡 職人品嚐小秘訣：</strong>${escapeHtml(f.tip)}
         </div>
